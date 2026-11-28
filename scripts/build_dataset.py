@@ -1,117 +1,90 @@
 #!/usr/bin/env python3
-"""Turn the cached calendar pages into site/data/issues.json.
+"""Turn the cached Marvel calendar data into site/data/issues.json.
 
 Run scripts/fetch_calendar.py first. Every issue keeps Marvel's own on-sale date.
-Some issues are flagged as hidden by default (see RULES below); the site lists
-them under "Removed" where any of them can be restored with one click.
+Issues matching RULES are kept in the file but flagged "hidden"; the site lists
+them under "Removed" where any of them can be brought back with one click.
 """
 import datetime as dt
-import html as htmllib
 import json
 import pathlib
 import re
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CACHE = ROOT / ".cache" / "weeks"
+CACHE = ROOT / ".cache" / "api"
 OUT = ROOT / "site" / "data" / "issues.json"
-FIRST_WEEK = dt.date(2012, 10, 8)   # week of Uncanny Avengers (2012) #1, on sale 2012-10-10
-LAST_WEEK_END = dt.date(2024, 6, 9)  # week of X-Men (2021) #35 = Uncanny X-Men #700, on sale 2024-06-05
+FIRST_WEEK = dt.date(2012, 10, 8)    # Mon of the week Uncanny Avengers (2012) #1 went on sale (Wed 2012-10-10)
+LAST_WEEK_END = dt.date(2024, 6, 9)  # Sun of the week X-Men (2021) #35 / Uncanny X-Men #700 went on sale (Wed 2024-06-05)
+LEGACY = {"X-Men (2021) #35": "Uncanny X-Men #700"}
 
-CARD = re.compile(r'data-testid="comic_card-\d+"(.*?)(?=data-testid="comic_card-\d+"|ModuleHeader|$)', re.S)
-SECTION = re.compile(r'ON SALE: (\d\d)/(\d\d)/(\d{4})')
-HREF = re.compile(r'href="https://www\.marvel\.com/comics/issue/(\d+)/[^"]*"')
-IMG = re.compile(r'<img[^>]*src="(https://[^"]+)"')
-TITLE = re.compile(r'comic_card_title"><a[^>]*>([^<]*)</a>')
-CREATOR = re.compile(r'Creators_List_Item_Anchor"[^>]*>([^<]*)</a>')
-NAME = re.compile(r'^(?P<series>.+?) \((?P<year>\d{4})\)(?: #(?P<num>[\w.\-/½]+))?\s*$')
 
-# Titles Marvel lists that were not Marvel single issues at the time, or are reprints.
-# Each rule: (reason, test(issue) -> bool). These issues start hidden.
-def _title(i):
+def low(i):
     return i["title"].lower()
 
+
 RULES = [
-    ("Dark Horse (Star Wars before Marvel's 2015 relaunch)",
-     lambda i: i["date"] < "2015-01-01" and re.search(r"star wars|darth|jedi|sith|boba fett", _title(i))),
-    ("Dark Horse (Conan before Marvel's 2019 relaunch)",
-     lambda i: i["date"] < "2019-01-01" and re.search(r"conan|kull|king conan", _title(i))),
-    ("Reprint (facsimile / True Believers / reprint line)",
-     lambda i: re.search(r"facsimile|true believers|marvel tales|must have|reprint|"
-                         r"2nd printing|second printing|marvel's greatest|classic edition|"
-                         r"rerelease|re-release|gallery edition|marvel legacy primer|"
-                         r"\bcheckpoint\b|marvel previews|marvel select|mighty marvel masterworks", _title(i))),
-    ("Digital only (Infinity / digital comic)",
-     lambda i: re.search(r"infinity comic|digital comic|\bdigital\b|marvel unlimited", _title(i))),
+    ("Digital only (Infinite / Infinity / digital comics)",
+     lambda i, r: r["metadata"].get("format") == "Infinite Comic"
+     or re.search(r"infinit[ey] comic|digital comic|\binfinite\b.*comic", low(i))),
+    ("Dark Horse issue (Star Wars before Marvel's January 2015 relaunch)",
+     lambda i, r: i["date"] < "2015-01-01" and re.search(r"star wars|darth|jedi|\bsith\b|boba fett", low(i))),
+    ("Dark Horse issue (Conan before Marvel's January 2019 relaunch)",
+     lambda i, r: i["date"] < "2019-01-01" and re.search(r"conan|\bkull\b|savage sword", low(i))),
+    ("Reprint (True Believers, facsimiles, Marvel Tales, Director's Cuts and other reprints)",
+     lambda i, r: re.search(r"true believers|facsimile|marvel tales|director'?s cut|comic reader|\bfirsts\b", low(i))
+     or re.match(r"\s*(reprinting|collecting|reprints|collects)\b", (r["metadata"].get("description") or "").lower())),
+    # Issues filed under a pre-2000 series but released from 2018 on are facsimile reprints.
+    ("Reprint (True Believers, facsimiles, Marvel Tales, Director's Cuts and other reprints)",
+     lambda i, r: i["date"] >= "2018-01-01" and (m := re.search(r"\((\d{4})", i["series"])) and int(m.group(1)) < 2000),
+    ("Previews catalog", lambda i, r: re.search(r"^marvel previews|^marvel now! previews", low(i))),
 ]
 
 
-def parse_file(path: pathlib.Path):
-    text = path.read_text()
-    # Split the page into "ON SALE" sections so each card gets its own date.
-    parts = SECTION.split(text)
-    # parts = [before, mm, dd, yyyy, body, mm, dd, yyyy, body, ...]
-    for k in range(1, len(parts) - 3, 4):
-        mm, dd, yyyy, body = parts[k], parts[k + 1], parts[k + 2], parts[k + 3]
-        date = f"{yyyy}-{mm}-{dd}"
-        for c in CARD.finditer(body):
-            chunk = c.group(1)
-            h, t = HREF.search(chunk), TITLE.search(chunk)
-            if not (h and t):
-                continue
-            img = IMG.search(chunk)
-            yield {
-                "id": int(h.group(1)),
-                "title": htmllib.unescape(t.group(1)).strip(),
-                "date": date,
-                "cover": img.group(1) if img else "",
-                "creators": [htmllib.unescape(x).strip() for x in CREATOR.findall(chunk)],
-            }
-
-
-def week_of(date: str) -> str:
-    d = dt.date.fromisoformat(date)
-    return str(d - dt.timedelta(days=d.weekday()))
-
-
 def main():
-    issues = {}
-    for f in sorted(CACHE.glob("*.html")):
-        for i in parse_file(f):
-            issues.setdefault(i["id"], i)
+    raw = {}
+    for f in sorted(CACHE.glob("*.json")):
+        for r in json.loads(f.read_text())["results"]:
+            raw.setdefault(r["id"], r)
     out = []
-    for i in issues.values():
-        d = dt.date.fromisoformat(i["date"])
-        if not (FIRST_WEEK <= d <= LAST_WEEK_END):
+    for r in raw.values():
+        md = r["metadata"]
+        d = dt.date.fromisoformat(r["release_date"])
+        if not (FIRST_WEEK <= d <= LAST_WEEK_END) or md.get("is_variant"):
             continue
-        m = NAME.match(i["title"])
-        if m:
-            i["series"] = f'{m.group("series")} ({m.group("year")})'
-            i["number"] = m.group("num") or ""
-        else:
-            i["series"], i["number"] = i["title"], ""
-        i["week"] = week_of(i["date"])
-        # Cover: keep the image path without its size suffix, the site picks a size.
-        cov = re.match(r"(.*)/portrait_\w+\.(\w+)$", i["cover"])
-        if cov:
-            i["cover"] = f"{cov.group(1)}/portrait_{{size}}.{cov.group(2)}"
-        if "image_not_available" in i["cover"]:
-            i["cover"] = ""
+        writers = [c["full_name"] for c in (md.get("creators") or {}).get("Writer", [])]
+        artists = [c["full_name"] for c in (md.get("creators") or {}).get("Penciller", [])] or \
+                  [c["full_name"] for c in (md.get("creators") or {}).get("Artist", [])]
+        img = md.get("image_url") or ""
+        i = {
+            "id": int(r["id"]),
+            "title": r["title"].strip(),
+            "series": (md.get("series") or {}).get("title") or r["title"],
+            "number": r.get("issue_number") or "",
+            "date": r["release_date"],
+            "week": str(d - dt.timedelta(days=d.weekday())),
+            "cover": f"{img}/portrait_{{size}}.{md.get('image_extension') or 'jpg'}"
+                     if img and "image_not_available" not in img else "",
+            "creators": writers + [a for a in artists if a not in writers],
+        }
+        if i["title"] in LEGACY:
+            i["alias"] = LEGACY[i["title"]]
         for reason, test in RULES:
-            if test(i):
+            if test(i, r):
                 i["hidden"] = reason
                 break
         out.append(i)
     out.sort(key=lambda i: (i["date"], i["title"].lower()))
-    OUT.parent.mkdir(parents=True, exist_ok=True)
     meta = {
-        "source": "Marvel.com release calendar (marvel.com/comics/calendar), variants excluded",
+        "source": "Marvel.com release calendar data (variant covers excluded)",
         "first_week": str(FIRST_WEEK), "last_week_end": str(LAST_WEEK_END),
         "built": dt.date.today().isoformat(), "count": len(out),
     }
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"meta": meta, "issues": out}, ensure_ascii=False, separators=(",", ":")))
-    print(f"{len(out)} issues, {sum('hidden' in i for i in out)} hidden by default")
-    print(Counter(i.get("hidden", "shown") for i in out))
+    print(f"{len(out)} issues; shown by default: {sum('hidden' not in i for i in out)}")
+    for k, v in Counter(i.get("hidden") for i in out if "hidden" in i).items():
+        print(f"  {v:5d}  {k}")
 
 
 if __name__ == "__main__":

@@ -62,7 +62,7 @@
       <button class="cover" type="button" title="Click to change status">${img}<span class="noimg">${esc(i.title)}</span></button>
       <span class="badge">${s === "r" ? "READ" : s === "m" ? "MAYBE" : ""}</span>
       <button class="more" type="button" aria-label="More options">⋯</button>
-      <div class="meta"><div class="t">${esc(i.title)}</div><div class="d">${fmtDate(i.date)}</div></div>
+      <div class="meta"><div class="t">${esc(i.title)}${i.alias ? `<br><em>${esc(i.alias)}</em>` : ""}</div><div class="d">${fmtDate(i.date)}</div></div>
     </article>`;
   }
   function paintCard(el) {
@@ -80,7 +80,7 @@
       if (filt.status === "none" ? s : s !== filt.status) return false;
     }
     if (filt.q) {
-      const hay = (i.title + " " + i.creators.join(" ")).toLowerCase();
+      const hay = (i.title + " " + (i.alias || "") + " " + i.series + " " + i.creators.join(" ")).toLowerCase();
       for (const w of filt.q.split(/\s+/)) if (w && !hay.includes(w)) return false;
     }
     return true;

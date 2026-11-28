@@ -25,16 +25,22 @@ A personal website for tracking every Marvel single issue released from the week
 
 ## Data
 
-`scripts/fetch_calendar.py` downloads Marvel's own release calendar
-(`marvel.com/comics/calendar`, Comics tab, variants off) one Monday–Sunday week at a time.
+`scripts/fetch_calendar.py` downloads Marvel's own release calendar data (the catalog API behind
+`marvel.com/comics/calendar`: issues only, variant covers excluded), month by month. Weeks run Monday to Sunday.
 `scripts/build_dataset.py` turns it into `site/data/issues.json`.
 
 ```
-python3 scripts/fetch_calendar.py      # about 15–25 minutes, cached in .cache/
+python3 scripts/fetch_calendar.py      # a few minutes, cached in .cache/
 python3 scripts/build_dataset.py
 ```
 
-Left out by default (restorable from the Removed tab): Star Wars issues before Marvel's 2015 relaunch and
-Conan issues before its 2019 relaunch (Marvel's calendar lists those Dark Horse issues, but Marvel didn't
-publish them), and reprints such as facsimile editions and True Believers. Variant covers are never listed
-as separate issues. Marvel's calendar doesn't list original graphic novels, trades or Infinity Comics.
+Left out by default (restorable from the Removed tab):
+
+- Digital-only Infinite / Infinity Comics.
+- Star Wars issues before Marvel's January 2015 relaunch and Conan issues before its January 2019 relaunch.
+  Marvel's catalog lists those, but they were published by Dark Horse at the time.
+- Reprints: True Believers, facsimile editions, Marvel Tales, Director's Cuts, and similar.
+
+Variant covers are never listed as separate issues, and trades and original graphic novels aren't in the
+issues feed. Annuals, one-shots, Free Comic Book Day issues, Icon creator-owned books and licensed titles
+(post-2015 Star Wars, etc.) are included; remove whatever you don't want.
