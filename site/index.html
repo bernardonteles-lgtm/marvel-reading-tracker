@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marvel Reading Tracker</title>
+<meta name="description" content="Personal reading tracker for Marvel single issues, Uncanny Avengers #1 (2012) to Uncanny X-Men #700 (2024).">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Reading Tracker</h1>
+    <p class="span" id="span">Uncanny Avengers #1 → Uncanny X-Men #700</p>
+  </div>
+  <div class="meter" aria-live="polite">
+    <div class="pct"><span id="pct">0</span><small>%</small></div>
+    <div class="meter-detail">
+      <div class="bar"><i id="bar-read"></i><i id="bar-maybe"></i></div>
+      <p id="counts">Loading…</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="sync" class="sync" title="Where your progress is saved">Saved in this browser</span>
+    <button id="open-settings" class="ghost" type="button">Save &amp; sync</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-view="issues" aria-selected="true">Issues</button>
+  <button role="tab" data-view="series">Series</button>
+  <button role="tab" data-view="removed">Removed <span id="removed-count" class="pill">0</span></button>
+</nav>
+
+<section class="toolbar">
+  <input id="q" type="search" placeholder="Search title or creator…" autocomplete="off">
+  <select id="status-filter" aria-label="Show">
+    <option value="all">All statuses</option>
+    <option value="none">Not read</option>
+    <option value="r">Read</option>
+    <option value="m">Maybe read</option>
+  </select>
+  <select id="year" aria-label="Jump to year"></select>
+  <p class="hint">Click a cover: <b>not read</b> → <b class="t-r">read</b> → <b class="t-m">maybe</b> → not read</p>
+</section>
+
+<main id="view"></main>
+<div id="sentinel"></div>
+
+<dialog id="settings">
+  <form method="dialog" class="dlg">
+    <h2>Save &amp; sync</h2>
+    <p>Every click is saved in this browser right away. To keep your progress safe even if the browser data is cleared, and to use it on other devices, connect GitHub: your progress is stored as <code>progress.json</code> on the <code>progress</code> branch of your repo.</p>
+    <label>Repository <input id="gh-repo" placeholder="owner/repo"></label>
+    <label>GitHub token <input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+    <p class="small">Make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> with access to only this repository and <b>Contents: Read and write</b>. It stays in this browser and is only sent to api.github.com. Paste the same token on each device you use.</p>
+    <div class="row">
+      <button id="gh-connect" type="button">Connect &amp; sync now</button>
+      <button id="gh-disconnect" type="button" class="ghost">Disconnect</button>
+    </div>
+    <p id="gh-msg" class="small"></p>
+    <hr>
+    <h3>Backup file</h3>
+    <div class="row">
+      <button id="export" type="button" class="ghost">Download backup</button>
+      <label class="file ghost">Restore from backup<input id="import" type="file" accept="application/json"></label>
+    </div>
+    <hr>
+    <div class="row end"><button value="close">Close</button></div>
+  </form>
+</dialog>
+
+<div id="menu" class="menu" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
