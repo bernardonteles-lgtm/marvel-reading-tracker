@@ -50,7 +50,7 @@
   // ---------- helpers ----------
   const fmtDate = (d) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const coverUrl = (i) => i.cover ? i.cover.replace("{size}", COVER_SIZE) : "";
+  const coverUrl = (i, size = COVER_SIZE) => i.cover ? i.cover.replace("{size}", size) : "";
   const NEXT = { "": "r", r: "m", m: "" };
 
   function card(i) {
@@ -148,6 +148,7 @@
     const first = list[0].date.slice(0, 4), last = list[list.length - 1].date.slice(0, 4);
     return `<div class="srow ${st.r === st.n ? "done" : ""}" data-series="${esc(name)}">
       <div class="head">
+        <div class="thumb name" title="Show issues">${coverUrl(list[0], "xlarge") ? `<img loading="lazy" decoding="async" alt="" src="${esc(coverUrl(list[0], "xlarge"))}" onerror="this.remove()">` : ""}</div>
         <div class="name" title="Show issues">${esc(name)}<small>${first === last ? first : first + "–" + last}</small></div>
         <div class="sbar"><div class="bar"><i style="background:var(--read);width:${100 * st.r / st.n}%"></i><i style="background:var(--maybe);width:${100 * st.m / st.n}%"></i></div></div>
         <div class="num">${st.r}/${st.n} read</div>

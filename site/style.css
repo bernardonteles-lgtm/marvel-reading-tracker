@@ -72,6 +72,10 @@ main { padding: 0 1rem 2rem; }
 .srow { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; }
 .srow .head { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
 .srow .name { font-weight: 700; flex: 1; min-width: 180px; cursor: pointer; }
+.srow .thumb.name { flex: 0 0 56px; min-width: 56px; width: 56px; aspect-ratio: 2 / 3; border-radius: 4px; overflow: hidden;
+  background: var(--line); }
+.srow .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.srow.done .thumb.name::after { content: none; }
 .srow .name small { font-weight: 400; color: var(--muted); margin-left: .4rem; }
 .srow .sbar { width: 140px; }
 .srow .sbar .bar { height: 7px; }
