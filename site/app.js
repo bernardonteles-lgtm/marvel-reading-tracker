@@ -38,7 +38,7 @@
       if (s === "r") r++; else if (s === "m") m++;
     }
     const pct = total ? (100 * r / total) : 0;
-    $("#pct").textContent = pct > 0 && pct < 1 ? pct.toFixed(2) : pct < 10 ? pct.toFixed(1) : Math.floor(pct);
+    $("#pct").textContent = pct === 0 ? "0" : pct < 1 ? pct.toFixed(2) : pct < 10 ? pct.toFixed(1) : Math.floor(pct);
     $("#bar-read").style.width = (total ? 100 * r / total : 0) + "%";
     $("#bar-maybe").style.width = (total ? 100 * m / total : 0) + "%";
     $("#counts").textContent = `${r.toLocaleString()} read · ${m.toLocaleString()} maybe · ` +
